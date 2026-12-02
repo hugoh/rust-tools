@@ -1,0 +1,72 @@
+---
+name: prune-cloudsmith
+description: >-
+  Delete all but the newest N releases of each package from the Cloudsmith repos listed under
+  `cloudsmiths:` in .anodizer.yaml. Cloudsmith's free plan has no retention policy, and
+  anodizer's own `keep_versions` pruning has been seen to leave old versions behind.
+inputs:
+  api-key:
+    description: Cloudsmith API key allowed to list and delete packages.
+    required: true
+  keep:
+    description: Number of newest releases to keep per package and format.
+    required: false
+    default: "2"
+  config:
+    description: Anodizer config that lists the Cloudsmith repos.
+    required: false
+    default: .anodizer.yaml
+  dry-run:
+    description: Only print what would be deleted.
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CLOUDSMITH_API_KEY: ${{ inputs.api-key }}
+        KEEP: ${{ inputs.keep }}
+        CONFIG: ${{ inputs.config }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        api=https://api.cloudsmith.io/v1
+        case "$KEEP" in '' | *[!0-9]* | 0) echo "::error::keep must be a positive integer, got '$KEEP'"; exit 1 ;; esac
+
+        repos=$(yq -r '(.cloudsmiths // [])[] | .organization + "/" + .repository' "$CONFIG")
+        if [ -z "$repos" ]; then
+          echo "No cloudsmiths entries in $CONFIG; nothing to prune."
+          exit 0
+        fi
+
+        for repo in $repos; do
+          # Fail loudly on any API error: a silent no-op is how old versions pile up.
+          all='[]'
+          page=1
+          while :; do
+            resp=$(curl -fsS -H "X-Api-Key: $CLOUDSMITH_API_KEY" \
+              "$api/packages/$repo/?page_size=100&page=$page")
+            all=$(jq -s 'add' <<<"$all"$'\n'"$resp")
+            [ "$(jq length <<<"$resp")" -lt 100 ] && break
+            page=$((page + 1))
+          done
+
+          # Versions differ per format (deb 5.0.4, rpm 5.0.4-1), so rank them per package and
+          # format by their newest upload time instead of parsing version strings.
+          slugs=$(jq -r --argjson keep "$KEEP" '
+            group_by([.name, .format])[]
+            | group_by(.version)
+            | sort_by(-(map(.uploaded_at) | max | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601))
+            | .[$keep:][][]
+            | .slug_perm' <<<"$all")
+
+          echo "${repo}: $(jq length <<<"$all") packages, keeping the newest ${KEEP} releases per format"
+          for slug in $slugs; do
+            echo "Deleting ${repo}/${slug}"
+            if [ "$DRY_RUN" != "true" ]; then
+              curl -fsS -X DELETE -H "X-Api-Key: $CLOUDSMITH_API_KEY" \
+                "$api/packages/$repo/$slug/" > /dev/null
+            fi
+          done
+        done
