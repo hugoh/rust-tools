@@ -1,2 +1,2 @@
 [tools]
-"aqua:goreleaser/nfpm" = "2.48.0"
+"aqua:goreleaser/nfpm" = "2.49.0"
