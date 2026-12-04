@@ -28,10 +28,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: hugoh/gh-workflows/setup@1990006622d3176e00fbf0d3d0b40723cfe8dbeb # v1.40.28
+      - uses: hugoh/gh-workflows/setup@eabb1f23fe754eb90ef3b7fb9c94efcb97560541 # v1.42.1
         with:
           fetch-depth: 0
-      - uses: hugoh/gh-workflows/hk-check@1990006622d3176e00fbf0d3d0b40723cfe8dbeb # v1.40.28
+      - uses: hugoh/gh-workflows/hk-check@eabb1f23fe754eb90ef3b7fb9c94efcb97560541 # v1.42.1
         env:
           PINACT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -41,7 +41,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: hugoh/gh-workflows/setup@1990006622d3176e00fbf0d3d0b40723cfe8dbeb # v1.40.28
+      - uses: hugoh/gh-workflows/setup@eabb1f23fe754eb90ef3b7fb9c94efcb97560541 # v1.42.1
       - name: Render check
         run: mise run render-check
 
@@ -60,7 +60,7 @@ jobs:
   release:
     needs: ci-gate
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    uses: hugoh/gh-workflows/.github/workflows/release.yml@1990006622d3176e00fbf0d3d0b40723cfe8dbeb # v1.40.28
+    uses: hugoh/gh-workflows/.github/workflows/release.yml@eabb1f23fe754eb90ef3b7fb9c94efcb97560541 # v1.42.1
     permissions:
       contents: write
     with:
