@@ -252,3 +252,14 @@ def test_mise_tasks_pass_the_shell_linters(
         text=True,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_hk_config_loads(rendered: Rendered) -> None:
+    result = subprocess.run(
+        ["hk", "validate"],
+        cwd=rendered.path,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

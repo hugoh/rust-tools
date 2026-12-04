@@ -5,8 +5,7 @@ import "package://github.com/hugoh/hk-config/releases/download/v3.5.0/hk-config@
 
 min_hk_version = Base.min_hk_version
 
-local linters = new Mapping<String, Step> {
-  ...Base.base
+local linters: Mapping<String, Step> = (Base.base) {
   ...Base.shell
   // .copier-answers.yml is written by copier's own YAML serializer, which omits
   // the trailing newline these checks expect
