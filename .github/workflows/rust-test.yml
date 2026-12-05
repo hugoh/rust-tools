@@ -22,7 +22,7 @@ jobs:
       # failures; clippy already gates warnings.
       CARGO_BUILD_WARNINGS: warn
     steps:
-      - uses: hugoh/gh-workflows/setup@eabb1f23fe754eb90ef3b7fb9c94efcb97560541 # v1.42.1
+      - uses: hugoh/gh-workflows/setup@c6a9f362abf84c3409b0736b31f1880581fcc130 # v1.42.2
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           cache-shared-key: test
