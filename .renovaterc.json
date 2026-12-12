@@ -33,6 +33,12 @@
       "extends": ["github>hugoh/renovate-config//presets/monthly"]
     },
     {
+      "description": "hk-config releases pin a specific hk Config.pkl; bumping either alone mixes two hk schemas and fails `hk check` (`Expected Config#Step, got Config#Step`). Keep them in one PR.",
+      "matchFileNames": ["hk.pkl", "mise.toml"],
+      "matchPackageNames": ["jdx/hk", "hk", "hugoh/hk-config"],
+      "groupName": "hk"
+    },
+    {
       "description": "The consumer-facing semantic-pr pin lives in the template; this repo's own copy must stay current too.",
       "matchManagers": ["github-actions"],
       "matchPackageNames": ["hugoh/gh-workflows"],
