@@ -15,7 +15,7 @@ rumdl = "0.3.10"
 typos = "1.53.0"
 hk = "2.16.0"
 cocogitto = "7.0.0"
-ruff = "0.17.6"
+ruff = "0.17.7"
 ty = "0.0.115"
 
 [settings]
