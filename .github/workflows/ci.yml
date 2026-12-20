@@ -63,5 +63,7 @@ jobs:
     uses: hugoh/gh-workflows/.github/workflows/release.yml@7a371c53cc10e1318ddf78bff03be5e6923530df # v1.45.1
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     with:
       bump: ${{ inputs.bump_type || 'auto' }}
