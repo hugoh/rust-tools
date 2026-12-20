@@ -46,6 +46,37 @@ jobs:
 
 Calling a reusable workflow changes the check names (`hk` becomes `hk / hk`): re-run `repo-admin.sh sync <repo>` so branch protection requires the new names.
 
+### Releases
+
+`rust-release.yml` plans, tags, builds, publishes and attests a release with
+anodizer. The repository name must be the binary's name.
+
+```yaml
+  release:
+    needs: ci-gate
+    if: github.event_name != 'pull_request'
+    uses: hugoh/rust-tools/.github/workflows/rust-release.yml@<pinned-sha>
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    with:
+      build_matrix: >-
+        [{"name": "linux", "os": "ubuntu-latest",
+          "check": "x86_64-unknown-linux-musl"}]
+    secrets:
+      tap_github_token: ${{ secrets.TAP_GITHUB_TOKEN }}
+      cloudsmith_api_key: ${{ secrets.CLOUDSMITH_API_KEY }}
+```
+
+crates.io trusted publishing stays configured for the calling workflow. Check a
+download with:
+
+```sh
+gh attestation verify <file> --repo <owner>/<repo> \
+  --signer-repo hugoh/rust-tools
+```
+
 ## The `ci-gate` job
 
 Every repo's `ci.yml` ends its checks with a `ci-gate` job ([`re-actors/alls-green`](https://github.com/re-actors/alls-green)) over every job that must pass: `hk`, `test`, and the repo's own such as `e2e`. It is the one required status check, and the release pipeline starts behind it: the first release job (`release`, or `tag` next to `plan` and `preflight`) has `needs: ci-gate`, so nothing is tagged, published or released from a commit whose checks did not pass. A new check goes in the gate's `needs`, not in branch protection, and `repo-admin.sh sync` requires `ci-gate` in place of the jobs it covers.
