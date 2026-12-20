@@ -1,0 +1,308 @@
+---
+name: rust-release
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+    inputs:
+      build_matrix:
+        description: >-
+          JSON list of build runners: {name, os, check, target}. `check` is the
+          target triple whose binary must report the tag's version. `target`,
+          when given, limits that runner to one triple.
+        type: string
+        required: true
+      bump_type:
+        description: "Version bump type: auto, patch, minor, or major"
+        type: string
+        default: auto
+      version:
+        description: Release exactly this version; a suffix makes it a pre-release
+        type: string
+        default: ""
+      dry_run:
+        description: Plan, preflight and tag locally without pushing or publishing
+        type: boolean
+        default: false
+      environment:
+        description: GitHub environment of the publish job, for trusted publishing
+        type: string
+        default: ""
+      publish_mise_env:
+        description: MISE_ENV of the publish job
+        type: string
+        default: package
+      check_package:
+        description: Run `mise run lint:package` before publishing
+        type: boolean
+        default: false
+      merge_tap:
+        description: Merge the Homebrew tap PR the release opens
+        type: boolean
+        default: false
+    secrets:
+      tap_github_token:
+        required: false
+      cloudsmith_api_key:
+        required: false
+
+permissions: {}
+
+env:
+  # setup-rust-toolchain defaults this to deny, which would turn rustc warnings into build
+  # failures; clippy already gates warnings.
+  CARGO_BUILD_WARNINGS: warn
+
+jobs:
+  plan:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - name: Guard manual dispatch to main
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && !inputs.dry_run
+        env:
+          GITHUB_REF: ${{ github.ref }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          # A pre-release (a version with a suffix) may be cut from any branch.
+          case "$RELEASE_VERSION" in *-*) exit 0 ;; esac
+          echo "::error::A stable release must be dispatched on main (got ${GITHUB_REF}); pre-releases need a version such as 5.0.0-rc.1"
+          exit 1
+      - uses: hugoh/gh-workflows/setup@7a371c53cc10e1318ddf78bff03be5e6923530df # v1.45.1
+        with:
+          fetch-depth: "0"
+      - name: Plan the release
+        id: plan
+        env:
+          BUMP_TYPE: ${{ inputs.bump_type }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          args=(--dry-run)
+          [ "$BUMP_TYPE" = auto ] || args+=(--default-bump "$BUMP_TYPE")
+          [ -z "$RELEASE_VERSION" ] || args+=(--version "$RELEASE_VERSION")
+          plan=$(anodizer tag "${args[@]}")
+          part=$(sed -n 's/^part=//p' <<<"$plan")
+          tag=$(sed -n 's/^new_tag=//p' <<<"$plan")
+          # An explicit version is released whatever the commits say.
+          if [ -z "$tag" ] || { [ -z "$RELEASE_VERSION" ] && [ "$part" = none ]; }; then
+            echo "No releasable commits since the last tag"
+            exit 0
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+  preflight:
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    # id-token for the crates.io OIDC check, contents: write so the GitHub push probe passes.
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      MISE_ENV: package
+    steps:
+      - uses: hugoh/gh-workflows/setup@7a371c53cc10e1318ddf78bff03be5e6923530df # v1.45.1
+        with:
+          fetch-depth: "0"
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache-shared-key: lint
+          cache-save-if: "false"
+      - uses: $/.github/actions/apply-tag
+        with:
+          tag: ${{ needs.plan.outputs.tag }}
+      - name: Preflight
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAP_GITHUB_TOKEN: ${{ secrets.tap_github_token }}
+          CLOUDSMITH_API_KEY: ${{ secrets.cloudsmith_api_key }}
+        run: anodizer preflight
+
+  tag:
+    needs: [plan, preflight]
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    outputs:
+      # Empty on a dry run, so build and release are skipped.
+      tag: ${{ !inputs.dry_run && steps.validate.outputs.tag || '' }}
+    env:
+      MISE_ENV: package
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: hugoh/gh-workflows/setup@7a371c53cc10e1318ddf78bff03be5e6923530df # v1.45.1
+        with:
+          fetch-depth: "0"
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache: "false"
+      - uses: $/.github/actions/apply-tag
+        with:
+          tag: ${{ needs.plan.outputs.tag }}
+      - name: Validate release
+        id: validate
+        run: |
+          mise run lint:release
+          TAG=$(git tag --points-at HEAD | head -1)
+          if [ -z "$TAG" ]; then
+            echo "No tag at HEAD — skipping release"
+            exit 0
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+      - name: Push tag
+        if: steps.validate.outputs.tag != '' && !inputs.dry_run
+        env:
+          TAG: ${{ steps.validate.outputs.tag }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          git push origin "${TAG}"
+
+  build:
+    name: build (${{ matrix.name }})
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.build_matrix) }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    env:
+      MISE_ENV: release,package
+    steps:
+      - uses: hugoh/gh-workflows/setup@7a371c53cc10e1318ddf78bff03be5e6923530df # v1.45.1
+        with:
+          fetch-depth: "0"
+      - name: Check out the release tag
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: git checkout --detach "$TAG"
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache-shared-key: anodizer-${{ matrix.name }}
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          args=()
+          [ -z "$TARGET" ] || args+=(--targets "$TARGET")
+          anodizer release --split --clean "${args[@]}"
+      - name: Check the binary reports the tag's version
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+          CHECK: ${{ matrix.check }}
+          NAME: ${{ github.event.repository.name }}
+        run: |
+          # --split only writes dist/<platform>/context.json; the binary stays in
+          # cargo's target/<triple>/release/ until --merge archives it.
+          bin=$(find target dist -type f -name "$NAME" -path "*${CHECK}*" -perm -u=x 2>/dev/null | head -n1)
+          [ -n "$bin" ] || { echo "::error::no ${NAME} binary for ${CHECK} under target/ or dist/"; exit 1; }
+          got=$("$bin" --version)
+          got=${got#"$NAME "}
+          [ "$got" = "${TAG#v}" ] || { echo "::error::${NAME} --version is '${got}', expected '${TAG#v}'"; exit 1; }
+      # Hidden files are dropped by default and would only surface at merge time.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.name }}
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [tag, build]
+    if: needs.tag.outputs.tag != ''
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      MISE_ENV: ${{ inputs.publish_mise_env }}
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
+    steps:
+      - uses: hugoh/gh-workflows/setup@7a371c53cc10e1318ddf78bff03be5e6923530df # v1.45.1
+        with:
+          fetch-depth: "0"
+      - name: Check out the release tag
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: git checkout --detach "$TAG"
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache-shared-key: lint
+          cache-save-if: "false"
+      # cargo publish packages the files prebuild generates; they are gitignored,
+      # so Cargo.toml's include list is what ships them.
+      - name: Check the crate's contents
+        if: inputs.check_package
+        run: mise run lint:package
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist/
+          pattern: dist-*
+          merge-multiple: true
+      # Artifact transfer drops the execute bit, and the merge runs the binary.
+      - name: Restore execute bit
+        env:
+          NAME: ${{ github.event.repository.name }}
+        run: find dist -type f -name "$NAME" -exec chmod +x {} +
+      - name: Publish
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAP_GITHUB_TOKEN: ${{ secrets.tap_github_token }}
+          CLOUDSMITH_API_KEY: ${{ secrets.cloudsmith_api_key }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        # The preflight's GitHub push probe reads permissions.push from
+        # GET /repos/{owner}/{repo}, which reports false for GITHUB_TOKEN even
+        # with contents: write, so it blocks a release the token can create.
+        run: |
+          args=()
+          # A pre-release (a tag with a suffix) goes to the GitHub release only, so package
+          # repositories keep giving the stable version.
+          case "$TAG" in *-*) args+=(--publishers github-release) ;; esac
+          anodizer release --merge --skip=preflight --resume-release "${args[@]}"
+      # Cloudsmith's free plan has no retention, and anodizer's keep_versions has left old
+      # releases behind, so prune explicitly. A pre-release is never uploaded there.
+      - name: Prune old Cloudsmith packages
+        if: ${{ !contains(needs.tag.outputs.tag, '-') }}
+        uses: $/.github/actions/prune-cloudsmith
+        with:
+          api-key: ${{ secrets.cloudsmith_api_key }}
+      - name: Merge Homebrew tap PR
+        if: inputs.merge_tap
+        env:
+          GH_TOKEN: ${{ secrets.tap_github_token }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          PR_URL=$(gh pr list --repo hugoh/homebrew-tap --state open --json url,headRefName \
+            --jq ".[] | select(.headRefName | contains(\"${TAG#v}\")) | .url" | head -1)
+          [ -n "$PR_URL" ] || { echo "No open homebrew-tap PR for ${TAG}"; exit 0; }
+          gh pr merge "$PR_URL" --repo hugoh/homebrew-tap --squash --delete-branch --auto
+      # Last, so that a failure here holds nothing else back.
+      - name: Fetch the published checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: gh release download "$TAG" --pattern '*_checksums.txt' --output "$RUNNER_TEMP/checksums.txt"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/checksums.txt
