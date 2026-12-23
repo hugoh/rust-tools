@@ -77,6 +77,3 @@ jobs:
       bump: ${{ inputs.bump_type || 'auto' }}
       version: ${{ inputs.version || '' }}
       dry-run: ${{ inputs.dry_run || false }}
-      tag-app-client-id: ${{ vars.TAG_APP_CLIENT_ID }}
-    secrets:
-      TAG_APP_PRIVATE_KEY: ${{ secrets.TAG_APP_PRIVATE_KEY }}
