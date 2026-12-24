@@ -106,6 +106,26 @@ def test_config_files_parse(rendered: Rendered) -> None:
     assert checked > 10
 
 
+def test_lint_tools_are_apart_from_the_tools_that_build_and_test(
+    rendered: Rendered,
+) -> None:
+    def tools(name: str) -> set[str]:
+        return set(tomllib.loads((rendered.path / name).read_text())["tools"])
+
+    build, lint = tools("mise.toml"), tools(".config/mise/conf.d/lint.toml")
+    assert "hk" in lint
+    assert "aqua:nextest-rs/nextest/cargo-nextest" in build
+    assert not build & lint
+
+
+def test_renovate_leaves_the_template_s_files_to_copier(rendered: Rendered) -> None:
+    preset = json.loads((ROOT / "presets" / "copier-owned-files.json").read_text())
+    owned = preset["packageRules"][0]["matchFileNames"]
+    pinned = {"hk.pkl", ".config/mise/conf.d/lint.toml"}
+    pinned |= {p.name for p in rendered.path.glob("mise*.toml")}
+    assert set(owned) == pinned
+
+
 def test_mise_tasks_are_runnable(rendered: Rendered) -> None:
     tasks = list(rendered.tasks())
     assert tasks

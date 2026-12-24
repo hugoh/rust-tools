@@ -1,0 +1,20 @@
+# DO NOT EDIT — managed by hugoh/rust-tools via copier.
+# Tools that only lint. Separate from mise.toml, so that a repo's CI can tell that a
+# new version of one can't affect its build or its tests.
+[tools]
+"aqua:EmbarkStudios/cargo-deny" = "0.22.1"
+"github:bnjbvr/cargo-machete" = "0.10.1"
+hk = "2.17.0"
+rumdl = "0.3.6"
+biome = "2.6.6"
+ghalint = "1.6.0"
+gitleaks = "8.30.1"
+arbitre = "3.1.0"
+pinact = "5.0.2"
+typos = "1.52.2"
+shellcheck = "0.11.0"
+"aqua:anordal/shellharden" = "4.3.2"
+shfmt = "3.14.1"
+tombi = "1.11.3"
+"github:owenlamont/ryl" = "0.30.0"
+"npm:jscpd" = "5.4.3"

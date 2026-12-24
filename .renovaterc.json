@@ -8,7 +8,10 @@
     ]
   },
   "mise": {
-    "managerFilePatterns": ["**/{,.}mise{,.*}.toml"]
+    "managerFilePatterns": [
+      "**/{,.}mise{,.*}.toml",
+      "**/.config/mise/conf.d/*.toml"
+    ]
   },
   "packageRules": [
     {
@@ -24,6 +27,7 @@
       "description": "Batch the template's tool pins into one monthly PR so they cut one rust-tools release and one Copier fan-out.",
       "matchFileNames": [
         "template/mise.toml",
+        "template/.config/mise/conf.d/lint.toml",
         "template/mise.package.toml",
         "template/mise.release.toml",
         "template/hk.pkl"
