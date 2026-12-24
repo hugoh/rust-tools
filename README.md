@@ -4,9 +4,11 @@ Shared tooling for [hugoh](https://github.com/hugoh)'s Rust repositories (`tamis
 
 ## Copier template
 
-Templates the config files the Rust repos share: `.cargo/config.toml`, `.cargo-crap.toml`, `clippy.toml`, `hk.pkl`, `mise.toml` (+ `mise.package.toml`, `mise.release.toml`), `biome.jsonc`, `.jscpd.json`, `.markdownlint.json`, `.ryl.toml`, `.editorconfig` and `.github/workflows/semantic-pr.yml`.
+Templates the config files the Rust repos share: `.cargo/config.toml`, `.cargo-crap.toml`, `clippy.toml`, `hk.pkl`, `mise.toml` (+ `mise.package.toml`, `mise.release.toml`), `.config/mise/conf.d/lint.toml`, `biome.jsonc`, `.jscpd.json`, `.markdownlint.json`, `.ryl.toml`, `.editorconfig` and `.github/workflows/semantic-pr.yml`.
 
 It also templates the mise tasks that are the same in every repo: `build`, `dev`, `clean`, `fix`, `ci`, `lint`, `test`, `ci:test`, `coverage`, `crap` (+ `crap:baseline`, `crap:fetch`, `crap:top`), `deps:upgrade`, `lint:rust` and `lint:release`. `lint:release` also fails when a `cloudsmiths:` entry in `.anodizer.yaml` has no `keep_versions`: Cloudsmith's free plan has no retention, so anodizer must prune. Repo differences are three variables: `has_prebuild` (a `prebuild` task that `build`, `dev`, `coverage` and `lint:rust` depend on), `build_extra_sources` (extra globs that trigger a rebuild) `ci_test_extra_depends` (extra tasks `ci:test` runs), `lint_extra_depends` (extra tasks `lint` runs) and `test_extra_depends` (extra tasks `test` runs first).
+
+The tools that only lint are in `lint.toml` rather than `mise.toml`, so that a repo's CI can skip its tests and cross-builds when only they change.
 
 The coverage gate and the files left out of it are not variables: they track the repo's source tree, so they live in `.config/mise/conf.d/coverage.toml` (`COVERAGE_MIN_LINES`, `COVERAGE_IGNORE_REGEX`), which is seeded once.
 
