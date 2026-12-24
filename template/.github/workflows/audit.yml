@@ -1,0 +1,29 @@
+# DO NOT EDIT — managed by hugoh/rust-tools via copier.
+---
+# Finds advisories published since the dependencies last changed; rust-hk.yml
+# audits the pull requests that change them.
+name: audit
+
+on: # yamllint disable-line rule:truthy
+  schedule:
+    - cron: "23 13 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: hugoh/gh-workflows/setup@a685ca182ddd031c5e2855e0d4d0a806725a365f # v1.50.2
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache: false
+      - run: hk check --all --profile audit --step cargo_audit

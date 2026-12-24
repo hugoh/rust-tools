@@ -5,6 +5,12 @@ import "package://github.com/hugoh/hk-config/releases/download/v3.7.0/hk-config@
 
 min_hk_version = Base.min_hk_version
 
+// Behind a profile, as a new advisory must not fail an unrelated change: rust-hk.yml
+// enables it when dependencies change, and audit.yml every week.
+local cargo_audit = (Builtins.cargo_deny) {
+  check = "cargo-deny --locked --workspace check advisories"
+}
+
 local linters: Mapping<String, Step> = (Base.base) {
   ...Base.shell
   // .copier-answers.yml is written by copier's own YAML serializer, which omits
@@ -22,7 +28,12 @@ local linters: Mapping<String, Step> = (Base.base) {
   ["cargo_clippy"] = (Builtins.cargo_clippy) {
     check = "cargo clippy --all-targets --all-features -- -D warnings"
   }
-  ["cargo_deny"] = Builtins.cargo_deny
+  ["cargo_deny"] = (Builtins.cargo_deny) {
+    check = "cargo-deny --locked --workspace check bans licenses sources"
+  }
+  ["cargo_audit"] = (cargo_audit) {
+    profiles = List("audit")
+  }
   ["cargo_machete"] {
     glob = List("**/*.rs", "Cargo.toml")
     check = "cargo machete"
@@ -40,8 +51,12 @@ steps = linters
 hooks {
   ["pre-commit"] {
     stash = "git"
+    steps = (linters) { ["cargo_audit"] = cargo_audit }
   }
   ["pre-push"] {
-    steps = (linters) { ...Base.pre_push }
+    steps = (linters) {
+      ...Base.pre_push
+      ["cargo_audit"] = cargo_audit
+    }
   }
 }

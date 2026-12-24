@@ -34,6 +34,15 @@ jobs:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - if: inputs.prebuild
         run: mise run prebuild
-      - uses: hugoh/gh-workflows/hk-check@a685ca182ddd031c5e2855e0d4d0a806725a365f # v1.50.2
+      - id: deps
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE_SHA...HEAD" -- ':(glob)**/Cargo.toml' ':(glob)**/Cargo.lock' ':(glob)**/deny.toml')
+          if [[ -n $changed ]]; then echo "profile=audit" >>"$GITHUB_OUTPUT"; fi
+      - uses: hugoh/gh-workflows/hk-check@c848de5d0a3b0d96e2bf79db1baa24854f8486c5 # v1.56.0
+        with:
+          extra-profile: ${{ steps.deps.outputs.profile }}
         env:
           PINACT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
