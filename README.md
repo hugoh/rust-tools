@@ -4,7 +4,7 @@ Shared tooling for [hugoh](https://github.com/hugoh)'s Rust repositories (`tamis
 
 ## Copier template
 
-Templates the config files the Rust repos share: `.cargo/config.toml`, `.cargo-crap.toml`, `clippy.toml`, `hk.pkl`, `mise.toml` (+ `mise.package.toml`, `mise.release.toml`), `.config/mise/conf.d/lint.toml`, `biome.jsonc`, `.jscpd.json`, `.markdownlint.json`, `.ryl.toml`, `.editorconfig` and `.github/workflows/semantic-pr.yml`.
+Templates the config files the Rust repos share: `.cargo/config.toml`, `.cargo-crap.toml`, `clippy.toml`, `hk.pkl`, `mise.toml` (+ `mise.package.toml`, `mise.release.toml`), `.config/mise/conf.d/lint.toml`, `biome.jsonc`, `.jscpd.json`, `.markdownlint.json`, `.ryl.toml`, `.editorconfig`, `.github/workflows/semantic-pr.yml` and `.github/workflows/audit.yml`.
 
 It also templates the mise tasks that are the same in every repo: `build`, `dev`, `clean`, `fix`, `ci`, `lint`, `test`, `ci:test`, `coverage`, `crap` (+ `crap:baseline`, `crap:fetch`, `crap:top`), `deps:upgrade`, `lint:rust` and `lint:release`. `lint:release` also fails when a `cloudsmiths:` entry in `.anodizer.yaml` has no `keep_versions`: Cloudsmith's free plan has no retention, so anodizer must prune. Repo differences are three variables: `has_prebuild` (a `prebuild` task that `build`, `dev`, `coverage` and `lint:rust` depend on), `build_extra_sources` (extra globs that trigger a rebuild) `ci_test_extra_depends` (extra tasks `ci:test` runs), `lint_extra_depends` (extra tasks `lint` runs) and `test_extra_depends` (extra tasks `test` runs first).
 
@@ -43,6 +43,8 @@ jobs:
     uses: hugoh/rust-tools/.github/workflows/rust-test.yml@<sha> # vX.Y.Z
     permissions: {actions: read, contents: read}
 ```
+
+`rust-hk.yml` checks RustSec advisories only in pull requests that change `Cargo.toml`, `Cargo.lock` or `deny.toml`, so that a new advisory can't fail an unrelated change; the template's `audit.yml` checks them every week.
 
 `rust-hk.yml` takes `prebuild: true` to run `mise run prebuild` first; `rust-test.yml` takes `setup-command` to run a shell command (such as starting a service) before the tests.
 

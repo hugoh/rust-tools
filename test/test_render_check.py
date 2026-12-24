@@ -126,6 +126,15 @@ def test_renovate_leaves_the_template_s_files_to_copier(rendered: Rendered) -> N
     assert set(owned) == pinned
 
 
+def test_renovate_leaves_the_template_s_workflows_to_copier(
+    rendered: Rendered,
+) -> None:
+    preset = json.loads((ROOT / "presets" / "copier-owned-files.json").read_text())
+    owned = preset["packageRules"][1]["matchFileNames"]
+    workflows = (rendered.path / ".github" / "workflows").glob("*.yml")
+    assert set(owned) == {f".github/workflows/{p.name}" for p in workflows}
+
+
 def test_mise_tasks_are_runnable(rendered: Rendered) -> None:
     tasks = list(rendered.tasks())
     assert tasks
@@ -283,3 +292,62 @@ def test_hk_config_loads(rendered: Rendered) -> None:
         text=True,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.fixture(scope="module")
+def cargo_project(rendered: Rendered, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    path = tmp_path_factory.mktemp("cargo") / "repo"
+    shutil.copytree(rendered.path, path)
+    (path / "Cargo.toml").write_text('[package]\nname = "x"\nversion = "0.1.0"\n')
+    (path / "Cargo.lock").write_text("version = 4\n")
+
+    def git(*args: str) -> None:
+        identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+        subprocess.run(["git", *identity, *args], cwd=path, check=True)
+
+    commit = ("commit", "-q", "--no-gpg-sign", "--no-verify", "-m", "x")
+    git("init", "-q")
+    git(*commit, "--allow-empty")
+    git("add", "-A")
+    git(*commit)
+    return path
+
+
+def planned_steps(project: Path, *args: str) -> set[str]:
+    result = subprocess.run(
+        ["hk", *args, "--plan", "--json"],
+        cwd=project,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    steps = json.loads(result.stdout)["steps"]
+    return {step["name"] for step in steps if step["status"] == "included"}
+
+
+def test_a_new_advisory_cannot_fail_an_unrelated_change(cargo_project: Path) -> None:
+    steps = planned_steps(cargo_project, "check", "--all", "--profile", "ci")
+    assert "cargo_deny" in steps
+    assert "cargo_audit" not in steps
+
+
+def test_the_audit_profile_adds_the_advisories(cargo_project: Path) -> None:
+    ci = ("check", "--all", "--profile", "ci")
+    added = planned_steps(cargo_project, *ci, "--profile", "audit")
+    assert added - planned_steps(cargo_project, *ci) == {"cargo_audit"}
+
+
+def test_the_weekly_audit_runs_the_audit_step(cargo_project: Path) -> None:
+    workflow = yaml.safe_load(
+        (cargo_project / ".github" / "workflows" / "audit.yml").read_text()
+    )
+    command = workflow["jobs"]["audit"]["steps"][-1]["run"].split()
+    assert command[0] == "hk"
+    assert planned_steps(cargo_project, *command[1:]) == {"cargo_audit"}
+
+
+@pytest.mark.parametrize("hook", ["pre-commit", "pre-push"])
+def test_the_hooks_audit_changed_dependencies(cargo_project: Path, hook: str) -> None:
+    commits = ("--from-ref", "HEAD~1", "--to-ref", "HEAD")
+    assert "cargo_audit" in planned_steps(cargo_project, "run", hook, *commits)

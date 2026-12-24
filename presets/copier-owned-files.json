@@ -14,10 +14,12 @@
       "enabled": false
     },
     {
-      "description": "semantic-pr.yml's hugoh/gh-workflows pin is Copier-owned: it is bumped in rust-tools' template and reaches consumers via `copier update`.",
+      "description": "The action pins in semantic-pr.yml and audit.yml are Copier-owned: they are bumped in rust-tools' template and reach consumers via `copier update`.",
       "matchManagers": ["github-actions"],
-      "matchPackageNames": ["hugoh/gh-workflows"],
-      "matchFileNames": [".github/workflows/semantic-pr.yml"],
+      "matchFileNames": [
+        ".github/workflows/semantic-pr.yml",
+        ".github/workflows/audit.yml"
+      ],
       "enabled": false
     }
   ]
