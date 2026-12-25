@@ -71,7 +71,7 @@ jobs:
           case "$RELEASE_VERSION" in *-*) exit 0 ;; esac
           echo "::error::A stable release must be dispatched on main (got ${GITHUB_REF}); pre-releases need a version such as 5.0.0-rc.1"
           exit 1
-      - uses: hugoh/gh-workflows/setup@a685ca182ddd031c5e2855e0d4d0a806725a365f # v1.50.2
+      - uses: hugoh/gh-workflows/setup@75eff30b36c81ff24656d7fe7513054f32bd837e # v1.54.1
         with:
           fetch-depth: "0"
       - name: Plan the release
@@ -105,10 +105,10 @@ jobs:
     env:
       MISE_ENV: package
     steps:
-      - uses: hugoh/gh-workflows/setup@a685ca182ddd031c5e2855e0d4d0a806725a365f # v1.50.2
+      - uses: hugoh/gh-workflows/setup@75eff30b36c81ff24656d7fe7513054f32bd837e # v1.54.1
         with:
           fetch-depth: "0"
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache-shared-key: lint
           cache-save-if: "false"
@@ -138,10 +138,10 @@ jobs:
       group: release
       cancel-in-progress: false
     steps:
-      - uses: hugoh/gh-workflows/setup@a685ca182ddd031c5e2855e0d4d0a806725a365f # v1.50.2
+      - uses: hugoh/gh-workflows/setup@75eff30b36c81ff24656d7fe7513054f32bd837e # v1.54.1
         with:
           fetch-depth: "0"
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache: "false"
       - uses: $/.github/actions/apply-tag
@@ -181,14 +181,14 @@ jobs:
     env:
       MISE_ENV: release,package
     steps:
-      - uses: hugoh/gh-workflows/setup@a685ca182ddd031c5e2855e0d4d0a806725a365f # v1.50.2
+      - uses: hugoh/gh-workflows/setup@75eff30b36c81ff24656d7fe7513054f32bd837e # v1.54.1
         with:
           fetch-depth: "0"
       - name: Check out the release tag
         env:
           TAG: ${{ needs.tag.outputs.tag }}
         run: git checkout --detach "$TAG"
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache-shared-key: anodizer-${{ matrix.name }}
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -238,14 +238,14 @@ jobs:
       group: release-publish
       cancel-in-progress: false
     steps:
-      - uses: hugoh/gh-workflows/setup@a685ca182ddd031c5e2855e0d4d0a806725a365f # v1.50.2
+      - uses: hugoh/gh-workflows/setup@75eff30b36c81ff24656d7fe7513054f32bd837e # v1.54.1
         with:
           fetch-depth: "0"
       - name: Check out the release tag
         env:
           TAG: ${{ needs.tag.outputs.tag }}
         run: git checkout --detach "$TAG"
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache-shared-key: lint
           cache-save-if: "false"
