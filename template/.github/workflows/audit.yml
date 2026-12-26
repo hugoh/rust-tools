@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: hugoh/gh-workflows/setup@75eff30b36c81ff24656d7fe7513054f32bd837e # v1.54.1
+      - uses: hugoh/gh-workflows/setup@c848de5d0a3b0d96e2bf79db1baa24854f8486c5 # v1.56.0
       - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache: false

@@ -71,7 +71,7 @@ jobs:
           case "$RELEASE_VERSION" in *-*) exit 0 ;; esac
           echo "::error::A stable release must be dispatched on main (got ${GITHUB_REF}); pre-releases need a version such as 5.0.0-rc.1"
           exit 1
-      - uses: hugoh/gh-workflows/setup@75eff30b36c81ff24656d7fe7513054f32bd837e # v1.54.1
+      - uses: hugoh/gh-workflows/setup@c848de5d0a3b0d96e2bf79db1baa24854f8486c5 # v1.56.0
         with:
           fetch-depth: "0"
       - name: Plan the release
@@ -105,7 +105,7 @@ jobs:
     env:
       MISE_ENV: package
     steps:
-      - uses: hugoh/gh-workflows/setup@75eff30b36c81ff24656d7fe7513054f32bd837e # v1.54.1
+      - uses: hugoh/gh-workflows/setup@c848de5d0a3b0d96e2bf79db1baa24854f8486c5 # v1.56.0
         with:
           fetch-depth: "0"
       - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
@@ -138,7 +138,7 @@ jobs:
       group: release
       cancel-in-progress: false
     steps:
-      - uses: hugoh/gh-workflows/setup@75eff30b36c81ff24656d7fe7513054f32bd837e # v1.54.1
+      - uses: hugoh/gh-workflows/setup@c848de5d0a3b0d96e2bf79db1baa24854f8486c5 # v1.56.0
         with:
           fetch-depth: "0"
       - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
@@ -181,7 +181,7 @@ jobs:
     env:
       MISE_ENV: release,package
     steps:
-      - uses: hugoh/gh-workflows/setup@75eff30b36c81ff24656d7fe7513054f32bd837e # v1.54.1
+      - uses: hugoh/gh-workflows/setup@c848de5d0a3b0d96e2bf79db1baa24854f8486c5 # v1.56.0
         with:
           fetch-depth: "0"
       - name: Check out the release tag
@@ -238,7 +238,7 @@ jobs:
       group: release-publish
       cancel-in-progress: false
     steps:
-      - uses: hugoh/gh-workflows/setup@75eff30b36c81ff24656d7fe7513054f32bd837e # v1.54.1
+      - uses: hugoh/gh-workflows/setup@c848de5d0a3b0d96e2bf79db1baa24854f8486c5 # v1.56.0
         with:
           fetch-depth: "0"
       - name: Check out the release tag
